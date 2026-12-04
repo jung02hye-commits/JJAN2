@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Content, Footer, LoadState, Placeholder, TabBar, Toast } from "@/components/ui";
+import { Badge, Content, Footer, LoadState, ProductImage, TabBar, Toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi, useRequireUser, useToast } from "@/lib/hooks";
 import { directionsUrl, STATUS_LABEL } from "@/lib/reservation";
@@ -20,7 +20,7 @@ function ResCard({ r, children }: { r: Reservation; children?: React.ReactNode }
         <span className={p.meta13}>{when}</span>
       </div>
       <Link href={`/reservations/${r.id}`} className={p.resItem}>
-        <Placeholder width={52} height={52} />
+        <ProductImage src={r.product.image} alt={r.product.name} width={52} height={52} label="" />
         <span className={p.col2}>
           <span className={p.name16}>
             {r.product.name} {r.quantity}병

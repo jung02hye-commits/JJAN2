@@ -326,9 +326,10 @@
 .bannerLabel { font-size: 12px; font-weight: 500; color: var(--c-sub); }
 .bannerTitle { font-size: 20px; font-weight: 700; }
 .bannerSub { font-size: 13px; color: var(--c-sub); }
-.categories { display: flex; justify-content: space-between; }
+.categories { display: flex; justify-content: space-between; gap: 4px; }
 .category { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; }
-.categoryIcon { width: 56px; height: 56px; border-radius: 50%; background: var(--c-fill); }
+.categoryIcon { width: 56px; height: 56px; border-radius: 50%; background: var(--c-fill); display: flex; justify-content: center; overflow: hidden; }
+.categoryIcon img { height: 52px; margin-top: 6px; }
 .rows { display: flex; flex-direction: column; gap: 14px; }
 .cards { gap: 12px; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); }
 
@@ -363,3 +364,65 @@
 /* ---------- Map / My ---------- */
 .mapLarge { height: 280px; }
 .myCard { padding: 16px; border-radius: var(--r-xl); background: var(--c-soft); display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- 11 테마 사진 ---------- */
+.themeHero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 160px;
+  padding-top: 12px;
+  border-radius: 16px;
+  background: var(--c-soft);
+  overflow: hidden;
+}
+.themeHero img { height: 140px; margin: 0 -10px; }
+
+/* ---------- 취향 기능: 상세 화면 별점 ---------- */
+.rateBox { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid var(--c-line); border-radius: var(--r-xl); }
+.rateHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rateMine { font-size: 24px; font-weight: 700; }
+.mates { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+.mateRow { display: flex; align-items: center; gap: 8px; }
+.mateName { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mateName b { font-weight: 700; margin-left: 2px; }
+.mateScore { width: 26px; text-align: right; font-size: 14px; font-weight: 700; }
+
+/* ---------- 취향 기능: 평가하기 · 마이 · 유저 페이지 ---------- */
+.rateList { display: flex; flex-direction: column; }
+.rateItem { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--c-line); }
+.rateItem:last-child { border-bottom: 0; }
+.rateItemBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+
+.profileRow { display: flex; align-items: center; gap: 12px; }
+.statRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.statCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: var(--r-md);
+  background: var(--c-white);
+  text-align: center;
+}
+.statNum { font-size: 17px; font-weight: 700; }
+
+.personRow { display: flex; align-items: center; gap: 12px; width: 100%; }
+.ellipsis13 { font-size: 13px; color: var(--c-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.matchBox { display: flex; flex-direction: column; align-items: flex-end; }
+.matchNum { font-size: 20px; font-weight: 700; }
+
+.profileHead { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.profileHead .statCell { background: var(--c-soft); }
+.matchCard { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--c-line); border-radius: var(--r-xl); }
+.matchHead { display: flex; align-items: baseline; justify-content: space-between; }
+.matchBig { font-size: 32px; font-weight: 700; }
+.matchTrack { height: 8px; border-radius: 4px; background: var(--c-line); overflow: hidden; }
+.matchTrack span { display: block; height: 100%; border-radius: 4px; background: var(--c-ink); }
+.countMute { font-size: 15px; font-weight: 500; color: var(--c-mute); }
+.shelfItem { display: flex; flex-direction: column; gap: 4px; width: 128px; flex-shrink: 0; }
+.shelfName { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelfStars { display: flex; align-items: center; gap: 4px; }
+.vs { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.vsCell { display: flex; flex-direction: column; align-items: center; min-width: 30px; font-size: 16px; }

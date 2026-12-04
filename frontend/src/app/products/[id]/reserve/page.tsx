@@ -12,7 +12,7 @@ import {
   Footer,
   LoadState,
   NavBar,
-  Placeholder,
+  ProductImage,
   StoreRow,
   Toast,
 } from "@/components/ui";
@@ -81,7 +81,7 @@ function ReserveScreen() {
       <NavBar title="픽업 예약" />
       <Content gap={20}>
         <div className={p.productSummary}>
-          <Placeholder width={48} height={48} />
+          <ProductImage src={data.image} alt={data.name} width={48} height={48} label="" />
           <span className={p.col2}>
             <span className={p.name16}>{data.name}</span>
             <span className={p.meta13}>

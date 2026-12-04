@@ -148,12 +148,88 @@ export function Placeholder({
   );
 }
 
+/* 술 사진 — 사진이 없으면 회색 자리(Placeholder) 그대로 */
+export function ProductImage({
+  src,
+  alt = "",
+  width,
+  height,
+  radius,
+  label = "술 사진",
+}: {
+  src?: string;
+  alt?: string;
+  width?: number | string;
+  height?: number | string;
+  radius?: number | string;
+  label?: string;
+}) {
+  if (!src) return <Placeholder label={label} width={width} height={height} radius={radius} />;
+  return (
+    <div className={s.photo} style={{ width, height, borderRadius: radius }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={alt} loading="lazy" />
+    </div>
+  );
+}
+
+/* 별점 (0.5 단위) — 보기용 */
+export function StarDisplay({ value, size = 16 }: { value: number; size?: number }) {
+  return (
+    <span className={s.starsView} style={{ fontSize: size }} role="img" aria-label={`별점 ${value.toFixed(1)}`}>
+      {[0, 1, 2, 3, 4].map((i) => {
+        const f = Math.max(0, Math.min(1, value - i)) * 100;
+        return (
+          <span key={i} style={{ backgroundImage: `linear-gradient(90deg, var(--c-ink) ${f}%, var(--c-line) ${f}%)` }}>
+            ★
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/* 별점 입력 — 별의 왼쪽 절반을 누르면 0.5점, 같은 점수를 다시 누르면 취소 */
+export function StarInput({
+  value,
+  onChange,
+  size = 34,
+  label = "별점",
+}: {
+  value: number | null;
+  onChange: (v: number | null) => void;
+  size?: number;
+  label?: string;
+}) {
+  const v = value ?? 0;
+  return (
+    <div className={s.starsInput} role="group" aria-label={label}>
+      <StarDisplay value={v} size={size} />
+      <span className={s.starsHit}>
+        {Array.from({ length: 10 }, (_, k) => (k + 1) / 2).map((n) => (
+          <button key={n} type="button" aria-label={`${n.toFixed(1)}점`} aria-pressed={v === n} onClick={() => onChange(v === n ? null : n)} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+  return (
+    <span className={s.avatar} style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden>
+      {name.slice(0, 1)}
+    </span>
+  );
+}
+
+export const scoreText = (n: number | null | undefined) => (n == null ? "-" : n.toFixed(1));
+
 /* RecoCard */
 export function RecoCard({ item, liked, onLike }: { item: RecoItem; liked?: boolean; onLike?: () => void }) {
   return (
     <article className={s.recoCard}>
       <Badge>{item.role}</Badge>
-      <Placeholder label="술 사진" height={150} />
+      <ProductImage src={item.image} alt={item.name} height={150} />
       <p className={s.recoName}>{item.name}</p>
       <div className={s.reasonBox}>{item.reason}</div>
       <p className={s.recoMeta}>
@@ -209,7 +285,7 @@ export function StoreRow({
 export function ProductCard({ p, fluid }: { p: ProductBrief; fluid?: boolean }) {
   return (
     <Link href={`/products/${p.id}`} className={cx(s.productCard, fluid && s.productCardFluid)}>
-      <Placeholder label="술 사진" />
+      <ProductImage src={p.image} alt={p.name} />
       <span className={s.pcMeta}>
         {p.category} · {p.subtype}
       </span>
@@ -227,7 +303,7 @@ export function ProductRow({ p, rank, meta }: { p: ProductBrief; rank?: number; 
   return (
     <Link href={`/products/${p.id}`} className={s.productRow}>
       {rank !== undefined && <span className={s.prRank}>{rank}</span>}
-      <Placeholder width={56} height={56} />
+      <ProductImage src={p.image} width={56} height={56} label="" />
       <span className={s.prText}>
         <span className={s.prName}>{p.name}</span>
         <span className={s.prMeta}>{meta ?? `${p.category} · ${p.subtype} · ${p.abv}%`}</span>

@@ -27,6 +27,11 @@ class User(Base):
     agreed_privacy: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
+    # 취향 기능 (유저 페이지)
+    nickname: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    bio: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    is_sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
 
 class Product(Base):
     __tablename__ = "products"
@@ -64,6 +69,7 @@ class Product(Base):
     companions: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
 
     popularity: Mapped[int] = mapped_column(Integer, default=0)
+    image: Mapped[str] = mapped_column(String(200), default="", server_default="")  # /images/bottles/*.png
 
     inventory: Mapped[list["Inventory"]] = relationship(back_populates="product")
 
@@ -141,3 +147,16 @@ class Review(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     reservation: Mapped[Reservation] = relationship(back_populates="review")
+
+
+class Rating(Base):
+    """취향 기능 별점 (0.5 ~ 5.0, 0.5 단위). 픽업 후 평가를 남기면 여기에도 반영돼요."""
+
+    __tablename__ = "ratings"
+    __table_args__ = (UniqueConstraint("user_id", "product_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    score: Mapped[float] = mapped_column(Float)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

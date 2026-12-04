@@ -14,6 +14,12 @@ type Home = {
   deals: ProductBrief[];
 };
 
+const CATEGORY_IMAGES: Record<string, string> = {
+  와인: "/images/bottles/wine_red.png",
+  위스키: "/images/bottles/jimbeam.png",
+  리큐르: "/images/bottles/kahlua.png",
+};
+
 /** 09 홈 · 둘러보기 */
 export default function BrowsePage() {
   const ready = useRequireUser();
@@ -46,7 +52,12 @@ export default function BrowsePage() {
           <nav className={p.categories}>
             {data.categories.map((c) => (
               <Link key={c} href={`/category/${encodeURIComponent(c)}`} className={p.category}>
-                <span className={p.categoryIcon} aria-hidden />
+                <span className={p.categoryIcon} aria-hidden>
+                  {CATEGORY_IMAGES[c] && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={CATEGORY_IMAGES[c]} alt="" />
+                  )}
+                </span>
                 {c}
               </Link>
             ))}

@@ -6,12 +6,15 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from .db import Base, SessionLocal, engine, get_db, wait_for_db
-from .models import Inventory, Product, Reservation, Review, Store, Theme, User
+from .models import Inventory, Product, Rating, Reservation, Review, Store, Theme, User
 from .seed import seed
+from .taste import (
+    all_ratings, compare, match_score, nickname_of, rank_key, ratings_of, seed_samples, upsert_rating,
+)
 
 KST = ZoneInfo("Asia/Seoul")
 
@@ -27,8 +30,15 @@ Db = Annotated[Session, Depends(get_db)]
 def on_startup() -> None:
     wait_for_db()
     Base.metadata.create_all(engine)
+    # 예전에 실행해 둔 DB에도 새 컬럼을 추가 (사진, 취향 기능 프로필)
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS image VARCHAR(200) NOT NULL DEFAULT ''"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname VARCHAR(20)"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio VARCHAR(80) NOT NULL DEFAULT ''"))
+        conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT false"))
     with SessionLocal() as db:
         seed(db)
+        seed_samples(db)
 
 
 def today() -> date:
@@ -57,7 +67,7 @@ BUDGETS = {
     "3~5만": (30000, 50000),
     "5만 이상": (50000, 10_000_000),
 }
-CATEGORIES = ["와인", "위스키", "전통주", "맥주", "하이볼·RTD"]
+CATEGORIES = ["와인", "위스키", "리큐르", "전통주", "맥주", "하이볼·RTD"]
 
 
 @app.get("/api/health")
@@ -96,6 +106,7 @@ def product_brief(p: Product) -> dict:
         "abv": p.abv,
         "volume": p.volume,
         "price": p.price,
+        "image": p.image,
         "main_taste": p.tastes[0] if p.tastes else "",
         "pickup_available": inv is not None,
         "nearest_store": (
@@ -189,8 +200,8 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 
 @app.get("/api/users/me")
-def me(user: CurrentUser):
-    return {"id": user.id, "birthdate": user.birthdate.isoformat()}
+def me(user: CurrentUser, db: Db):
+    return user_out(db, user) | {"birthdate": user.birthdate.isoformat()}
 
 
 # --------------------------------------------------------------------------- #
@@ -396,7 +407,7 @@ def product_detail(product_id: int, db: Db):
             {"key": "strength", "label": "도수", "value": p.strength, "text": p.strength_label},
         ],
         "serving": {"temp": p.serve_temp, "glass": p.glass, "food": p.food_pairing},
-        "similar": [{"id": o.id, "name": o.name} for o in similar],
+        "similar": [{"id": o.id, "name": o.name, "image": o.image} for o in similar],
         "stores": [store_offer(i) for i in sorted(p.inventory, key=lambda i: i.store.distance_m)],
     }
 
@@ -472,7 +483,7 @@ def reservation_out(r: Reservation) -> dict:
         "is_today": r.pickup_date == today(),
         "deadline": r.deadline,
         "product": {"id": r.product.id, "name": r.product.name, "category": r.product.category,
-                    "abv": r.product.abv, "volume": r.product.volume},
+                    "abv": r.product.abv, "volume": r.product.volume, "image": r.product.image},
         "store": {"id": s.id, "name": s.name, "address": s.address, "hours": s.hours,
                   "lat": s.lat, "lng": s.lng},
         "review": (
@@ -583,6 +594,137 @@ def review_reservation(rid: int, body: ReviewIn, db: Db, user: CurrentUser):
         r.review.rating, r.review.rebuy, r.review.tags = body.rating, body.rebuy, body.tags
     else:
         db.add(Review(reservation_id=r.id, **body.model_dump()))
+    upsert_rating(db, user.id, r.product_id, float(body.rating))  # 픽업 후 평가 = 취향 별점에도 반영
     db.commit()
     db.refresh(r)
     return reservation_out(r)
+
+
+# --------------------------------------------------------------------------- #
+# 취향 (왓챠피디아 레퍼런스): 별점 · 취향 일치도 · 유저 페이지
+# --------------------------------------------------------------------------- #
+class ProfileIn(BaseModel):
+    nickname: str = Field(min_length=1, max_length=12)
+    bio: str = Field(default="", max_length=40)
+
+
+class RatingIn(BaseModel):
+    product_id: int
+    score: float | None = Field(default=None, ge=0.5, le=5)  # None이면 평가 삭제
+
+
+def user_out(db: Session, u: User) -> dict:
+    count = db.scalar(select(func.count(Rating.id)).where(Rating.user_id == u.id)) or 0
+    return {"id": u.id, "nickname": nickname_of(u), "bio": u.bio or "", "is_sample": u.is_sample, "rating_count": count}
+
+
+def _briefs(db: Session) -> dict[int, dict]:
+    return {p.id: product_brief(p) for p in load_products(db)}
+
+
+@app.patch("/api/users/me")
+def update_profile(body: ProfileIn, user: CurrentUser, db: Db):
+    user.nickname, user.bio = body.nickname.strip(), body.bio.strip()
+    db.commit()
+    return user_out(db, user)
+
+
+@app.put("/api/ratings")
+def put_rating(body: RatingIn, user: CurrentUser, db: Db):
+    if body.score is not None and (body.score * 2) % 1:
+        raise HTTPException(400, "별점은 0.5 단위로 남겨 주세요.")
+    if db.get(Product, body.product_id) is None:
+        raise HTTPException(404, "술을 찾을 수 없어요.")
+    upsert_rating(db, user.id, body.product_id, body.score)
+    db.commit()
+    return user_out(db, user)
+
+
+@app.get("/api/ratings/items")
+def rating_items(user: CurrentUser, db: Db, category: str | None = None):
+    """평가하기 화면: 인기순 술 목록 + 내 별점"""
+    mine = ratings_of(db, user.id)
+    products = load_products(db, *([Product.category == category] if category else []))
+    products.sort(key=lambda p: -p.popularity)
+    return {
+        "categories": CATEGORIES,
+        "rated_count": len(mine),
+        "items": [{**product_brief(p), "my_score": mine.get(p.id)} for p in products],
+    }
+
+
+@app.get("/api/taste/similar")
+def similar_users(user: CurrentUser, db: Db):
+    everyone = all_ratings(db)
+    mine = everyone.get(user.id, {})
+    names = {p.id: p.name for p in db.scalars(select(Product))}
+    rows = []
+    for u in db.scalars(select(User).where(User.id != user.id)):
+        theirs = everyone.get(u.id, {})
+        match, common = match_score(mine, theirs)
+        if match is None:
+            continue
+        liked = compare(mine, theirs)["both_liked"][:3]
+        rows.append((rank_key(match, common), {
+            "user": user_out(db, u), "match": match, "common_count": common,
+            "both_liked": [names[p] for p in liked],
+        }))
+    rows.sort(key=lambda r: -r[0])
+    return {"my_count": len(mine), "need": max(0, 5 - len(mine)), "users": [r[1] for r in rows[:20]]}
+
+
+@app.get("/api/taste/users/{user_id}")
+def user_page(user_id: int, user: CurrentUser, db: Db):
+    u = db.get(User, user_id)
+    if u is None:
+        raise HTTPException(404, "사용자를 찾을 수 없어요.")
+    is_me = u.id == user.id
+    mine, theirs = ratings_of(db, user.id), ratings_of(db, u.id)
+    briefs = _briefs(db)
+    match, common = (None, 0) if is_me else match_score(mine, theirs)
+    groups = {k: [] for k in ["both_liked", "conflicts", "their_liked_new", "their_disliked"]} if is_me else compare(mine, theirs)
+
+    def items(ids: list[int], limit: int = 12) -> list[dict]:
+        return [{**briefs[p], "my_score": mine.get(p), "their_score": theirs.get(p)} for p in ids[:limit] if p in briefs]
+
+    by_cat: dict[str, list[float]] = {}
+    for pid, sc in theirs.items():
+        if pid in briefs:
+            by_cat.setdefault(briefs[pid]["category"], []).append(sc)
+    favorite = max(by_cat, key=lambda c: (sum(by_cat[c]) / len(by_cat[c]), len(by_cat[c]))) if by_cat else None
+
+    return {
+        "user": user_out(db, u),
+        "is_me": is_me,
+        "match": match,
+        "common_count": common,
+        "avg_score": round(sum(theirs.values()) / len(theirs), 1) if theirs else None,
+        "favorite_category": favorite,
+        "both_liked": items(groups["both_liked"]),
+        "their_liked_new": items(groups["their_liked_new"]),
+        "their_disliked": items(groups["their_disliked"]),
+        "conflicts": items(groups["conflicts"]),
+        "all_rated": items(sorted(theirs, key=lambda p: -theirs[p]), limit=200),
+    }
+
+
+@app.get("/api/products/{product_id}/ratings")
+def product_ratings(product_id: int, user: CurrentUser, db: Db):
+    everyone = all_ratings(db)
+    mine = everyone.get(user.id, {})
+    scores = [r[product_id] for r in everyone.values() if product_id in r]
+    mates = []
+    for u in db.scalars(select(User).where(User.id != user.id)):
+        theirs = everyone.get(u.id, {})
+        if product_id not in theirs:
+            continue
+        match, common = match_score(mine, theirs)
+        if match is not None and match >= 70:
+            mates.append((rank_key(match, common), {"user_id": u.id, "nickname": nickname_of(u), "match": match, "score": theirs[product_id]}))
+    mates.sort(key=lambda x: -x[0])
+    return {
+        "my_score": mine.get(product_id),
+        "avg": round(sum(scores) / len(scores), 1) if scores else None,
+        "count": len(scores),
+        "taste_mates": [m[1] for m in mates[:3]],
+    }

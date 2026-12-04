@@ -20,7 +20,19 @@ export default function ThemePage() {
         <LoadState error={error} onRetry={reload} />
       ) : (
         <Content style={{ paddingTop: 16, paddingBottom: 24, gap: 20 }}>
-          <Placeholder label="테마 이미지" height={160} radius={16} />
+          {data.items.some((it) => it.image) ? (
+            <div className={p.themeHero} aria-hidden>
+              {data.items
+                .filter((it) => it.image)
+                .slice(0, 5)
+                .map((it) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={it.id} src={it.image} alt="" />
+                ))}
+            </div>
+          ) : (
+            <Placeholder label="테마 이미지" height={160} radius={16} />
+          )}
           <div className={p.titleBlock}>
             <h1 className={p.h22}>{data.title}</h1>
             <p className={p.sub15}>{data.description}</p>

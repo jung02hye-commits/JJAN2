@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button, Chip, Chips, LoadState, Placeholder, Toast } from "@/components/ui";
+import { Button, Chip, Chips, LoadState, Placeholder, ProductImage, Toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi, useRequireUser, useToast } from "@/lib/hooks";
 import type { Reservation } from "@/lib/types";
@@ -69,7 +69,7 @@ export default function ReviewPage() {
         ) : (
           <>
             <div className={p.sheetHead}>
-              <Placeholder width={48} height={48} />
+              <ProductImage src={r.product.image} alt={r.product.name} width={48} height={48} label="" />
               <span className={p.col2}>
                 <span className={p.sheetTitle}>{r.pickup_date_label.split(" ")[0] === "어제" ? "어제 산 " : ""}{r.product.name}</span>
                 <span className={p.sub15}>어땠어요?</span>
