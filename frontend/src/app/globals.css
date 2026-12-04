@@ -1,0 +1,61 @@
+/* Design tokens extracted from the Jan wireframe (Figma) */
+:root {
+  --c-ink: #222222;
+  --c-sub: #666666;
+  --c-mute: #aaaaaa;
+  --c-line: #dddddd;
+  --c-fill: #eeeeee;
+  --c-soft: #f7f7f7;
+  --c-white: #ffffff;
+  --c-dim: #9a9a9a;
+
+  --r-pill: 999px;
+  --r-sm: 10px;
+  --r-md: 12px;
+  --r-lg: 14px;
+  --r-xl: 16px;
+  --r-2xl: 20px;
+
+  --gutter: 20px;
+  --app-width: 430px;
+  --font: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #f0f0f0;
+  color: var(--c-ink);
+  font-family: var(--font);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+p, h1, h2, h3 { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; }
+
+.app-shell {
+  max-width: var(--app-width);
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--c-white);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.warning {
+  font-size: 11px;
+  color: var(--c-mute);
+}
+
+.hscroll {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hscroll::-webkit-scrollbar { display: none; }

@@ -2,15 +2,16 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-jan}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jan_password}
-      POSTGRES_DB: ${POSTGRES_DB:-jan}
+      POSTGRES_USER: jan
+      POSTGRES_PASSWORD: jan
+      POSTGRES_DB: jan
+      TZ: Asia/Seoul
     ports:
       - "5432:5432"
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jan} -d ${POSTGRES_DB:-jan}"]
+      test: ["CMD-SHELL", "pg_isready -U jan -d jan"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -18,24 +19,27 @@ services:
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-jan}:${POSTGRES_PASSWORD:-jan_password}@db:5432/${POSTGRES_DB:-jan}
-      SEED_DATA: "true"
-      CORS_ORIGINS: http://localhost:3000
+      DATABASE_URL: postgresql+psycopg://jan:jan@db:5432/jan
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   frontend:
-    build:
-      context: ./frontend
-      args:
-        BACKEND_URL: http://backend:8000
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
     ports:
       - "3000:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
-  db_data:
+  pgdata:
