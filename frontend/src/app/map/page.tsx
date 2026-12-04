@@ -1,39 +1,45 @@
 "use client";
+// 지도 탭: 근처 픽업 매장 (프로토타입용 간이 지도)
+import { useEffect, useState } from "react";
+import { Loading, TabBar } from "@/components/ui";
+import { useApi } from "@/lib/api";
 
-import StoreMap from "@/components/StoreMap";
-import { Content, Footer, LoadState, TabBar } from "@/components/ui";
-import { distance } from "@/lib/api";
-import { useApi, useRequireUser } from "@/lib/hooks";
-import p from "../pages.module.css";
-
-type Stores = { items: { id: number; name: string; address: string; hours: string; distance_m: number; walk_min: number; lat: number; lng: number }[] };
-
-/** 지도 탭 — 와이어프레임에 화면이 없어 근처 픽업 매장 목록으로 구성 */
 export default function MapPage() {
-  const ready = useRequireUser();
-  const { data, error, reload } = useApi<Stores>(ready ? "/stores" : null);
+  const { data, error } = useApi("/stores");
+  const [sel, setSel] = useState<number | null>(null);
+  useEffect(() => {
+    const s = new URLSearchParams(window.location.search).get("store");
+    if (s) setSel(Number(s));
+  }, []);
   return (
     <>
-      <h1 className={p.pageTitle}>지도</h1>
+      <div className="header"><span className="h-lg">지도</span></div>
       {!data ? (
-        <LoadState error={error} onRetry={reload} />
+        <Loading error={error} />
       ) : (
-        <Content gap={12} style={{ paddingTop: 12 }}>
-          <StoreMap pins={data.items} height={280} />
-          <h2 className={p.groupLabel}>근처 픽업 매장 · 거리순</h2>
-          {data.items.map((s) => (
-            <div key={s.id} className={p.resCard}>
-              <span className={p.name16}>{s.name}</span>
-              <span className={p.meta13}>
-                도보 {s.walk_min}분 · {distance(s.distance_m)} · {s.address} · {s.hours}
-              </span>
-            </div>
+        <main className="page with-tab" style={{ gap: 16 }}>
+          <div className="map" style={{ height: 260 }} aria-label="매장 지도 (프로토타입)">
+            <span className="me" />
+            {data.stores.map((s: any) => (
+              <button key={s.id} className={`pin ${sel === s.id ? "" : "off"}`} style={{ left: `${s.map_x * 100}%`, top: `${s.map_y * 100}%` }} onClick={() => setSel(s.id)}>
+                {s.name.split(" ")[0]}
+              </button>
+            ))}
+          </div>
+          <span className="tiny">실제 지도 연동 전 프로토타입이에요. 핀 위치는 예시예요.</span>
+          {data.stores.map((s: any) => (
+            <button key={s.id} className={`store ${sel === s.id ? "on" : ""}`} onClick={() => setSel(s.id)}>
+              <div className="stack-sm" style={{ gap: 2 }}>
+                <b style={{ fontSize: 15 }}>{s.name}</b>
+                <span className="tiny">{s.walk} · {s.hours}</span>
+                <span className="tiny">{s.address}</span>
+              </div>
+              <div className="right"><span className="pill">픽업 가능 {s.item_count}종</span></div>
+            </button>
           ))}
-        </Content>
+        </main>
       )}
-      <Footer>
-        <TabBar active="map" />
-      </Footer>
+      <TabBar active="map" />
     </>
   );
 }

@@ -1,98 +1,47 @@
 "use client";
-
+// 07 예약 내역
 import Link from "next/link";
-import { useState } from "react";
-import { Badge, Content, Footer, LoadState, ProductImage, TabBar, Toast } from "@/components/ui";
-import { api } from "@/lib/api";
-import { useApi, useRequireUser, useToast } from "@/lib/hooks";
-import { directionsUrl, STATUS_LABEL } from "@/lib/reservation";
-import type { Reservation } from "@/lib/types";
-import p from "../pages.module.css";
+import { Bottle, Loading, TabBar } from "@/components/ui";
+import { useApi } from "@/lib/api";
 
-type List = { active: Reservation[]; past: Reservation[] };
-
-function ResCard({ r, children }: { r: Reservation; children?: React.ReactNode }) {
-  const when = r.status === "reserved" ? `${r.pickup_date_label} · ~${r.deadline}` : r.pickup_date_label.split(" ").pop();
+function ReservationCard({ r }: { r: any }) {
   return (
-    <article className={`${p.resCard} ${r.status === "cancelled" ? p.resCardMuted : ""}`}>
-      <div className={p.resTop}>
-        <Badge dark={r.status === "reserved"}>{STATUS_LABEL[r.status]}</Badge>
-        <span className={p.meta13}>{when}</span>
+    <div className="card">
+      <div className="between" style={{ alignItems: "center" }}>
+        <span className={`pill ${r.status === "reserved" ? "dark" : ""}`}>{r.status_label}</span>
+        <span className="small">{r.status === "reserved" ? r.deadline : r.pickup_label}</span>
       </div>
-      <Link href={`/reservations/${r.id}`} className={p.resItem}>
-        <ProductImage src={r.product.image} alt={r.product.name} width={52} height={52} label="" />
-        <span className={p.col2}>
-          <span className={p.name16}>
-            {r.product.name} {r.quantity}병
-          </span>
-          <span className={p.meta13}>{r.store.name}</span>
-        </span>
+      <Link href={`/reservations/${r.id}`} className="row">
+        <Bottle src={r.drink.image} size={52} label="" />
+        <div className="stack-sm" style={{ gap: 2 }}><b style={{ fontSize: 15 }}>{r.drink.name} {r.qty}병</b><span className="tiny">{r.store.name}</span></div>
       </Link>
-      {children && <div className={p.resActions}>{children}</div>}
-    </article>
+      <div className="row" style={{ gap: 8 }}>
+        {r.status === "reserved" && <Link href={`/reservations/${r.id}`} className="outline-pill">픽업 코드 보기</Link>}
+        {r.status === "reserved" && <Link href={`/map?store=${r.store.id}`} className="outline-pill">길찾기</Link>}
+        {r.can_rate && <Link href={`/rate?drink=${r.drink.slug}&reservation=${r.id}`} className="outline-pill on">평가하기</Link>}
+        {r.rated && <span className="tiny">평가 완료</span>}
+      </div>
+    </div>
   );
 }
 
-export default function ReservationsPage() {
-  const ready = useRequireUser();
-  const { data, error, reload } = useApi<List>(ready ? "/reservations" : null);
-  const [toast, setToast] = useToast();
-  const [busy, setBusy] = useState<number | null>(null);
-
-  async function cancel(r: Reservation) {
-    if (!confirm(`${r.product.name} 예약을 취소할까요?`)) return;
-    setBusy(r.id);
-    try {
-      await api(`/reservations/${r.id}/cancel`, { method: "POST" });
-      setToast("예약을 취소했어요.");
-      reload();
-    } catch (e) {
-      setToast(e instanceof Error ? e.message : "취소하지 못했어요.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
+export default function Reservations() {
+  const { data, error } = useApi("/reservations");
   return (
     <>
-      <h1 className={p.pageTitle}>예약</h1>
+      <div className="header"><span className="h-lg">예약</span></div>
       {!data ? (
-        <LoadState error={error} onRetry={reload} />
+        <Loading error={error} />
       ) : (
-        <Content gap={12} style={{ paddingTop: 12 }}>
-          <h2 className={p.groupLabel}>진행 중</h2>
-          {data.active.length === 0 && <p className={p.empty}>진행 중인 예약이 없어요.</p>}
-          {data.active.map((r) => (
-            <ResCard key={r.id} r={r}>
-              <Link href={`/reservations/${r.id}`} className={p.smallBtn}>
-                픽업 코드 보기
-              </Link>
-              <a href={directionsUrl(r)} target="_blank" rel="noopener noreferrer" className={p.smallBtn}>
-                길찾기
-              </a>
-              <button type="button" className={p.smallBtn} disabled={busy === r.id} onClick={() => cancel(r)}>
-                예약 취소
-              </button>
-            </ResCard>
-          ))}
-
-          <h2 className={p.groupLabel}>지난 예약</h2>
-          {data.past.length === 0 && <p className={p.empty}>지난 예약이 없어요.</p>}
-          {data.past.map((r) => (
-            <ResCard key={r.id} r={r}>
-              {r.status === "picked_up" && (
-                <Link href={`/reservations/${r.id}/review`} className={p.smallBtn}>
-                  {r.review ? `내 평가 ★${r.review.rating}` : "평가하기"}
-                </Link>
-              )}
-            </ResCard>
-          ))}
-        </Content>
+        <main className="page with-tab" style={{ gap: 12 }}>
+          <span className="small" style={{ fontWeight: 500 }}>진행 중</span>
+          {data.active.length === 0 && <p className="small">진행 중인 예약이 없어요. <Link href="/home" style={{ textDecoration: "underline" }}>술 고르러 가기</Link></p>}
+          {data.active.map((r: any) => <ReservationCard key={r.id} r={r} />)}
+          <span className="small" style={{ fontWeight: 500, marginTop: 12 }}>지난 예약</span>
+          {data.past.map((r: any) => <ReservationCard key={r.id} r={r} />)}
+        </main>
       )}
-      <Footer>
-        <TabBar active="reservations" />
-      </Footer>
-      <Toast message={toast} />
+      <TabBar active="reservations" />
     </>
   );
 }

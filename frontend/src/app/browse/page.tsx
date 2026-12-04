@@ -1,95 +1,65 @@
 "use client";
-
-import Image from "next/image";
+// 09 홈 · 둘러보기 (메인 추천)
 import Link from "next/link";
-import { Content, Footer, HomeHeader, LoadState, ProductCard, ProductRow, SectionHead, TabBar, Warning } from "@/components/ui";
-import { useApi, useRequireUser } from "@/lib/hooks";
-import type { ProductBrief } from "@/lib/types";
-import p from "../pages.module.css";
+import { useState } from "react";
+import { Bottle, HomeHeader, Legal, Loading, ProductCard, ProductRow, Section, TabBar } from "@/components/ui";
+import { useApi } from "@/lib/api";
 
-type Home = {
-  themes: { id: number; title: string; subtitle: string; index: number; total: number }[];
-  categories: string[];
-  popular: ProductBrief[];
-  deals: ProductBrief[];
-};
-
-const CATEGORY_IMAGES: Record<string, string> = {
-  와인: "/images/bottles/wine_red.png",
-  위스키: "/images/bottles/jimbeam.png",
-  리큐르: "/images/bottles/kahlua.png",
-};
-
-/** 09 홈 · 둘러보기 */
-export default function BrowsePage() {
-  const ready = useRequireUser();
-  const { data, error, reload } = useApi<Home>(ready ? "/home" : null);
-
+export default function Browse() {
+  const { data, error } = useApi("/browse");
+  const [themeIdx, setThemeIdx] = useState(0);
+  const theme = data?.themes?.[themeIdx];
   return (
     <>
-      <HomeHeader active="browse" />
+      <HomeHeader tab="browse" />
       {!data ? (
-        <LoadState error={error} onRetry={reload} />
+        <Loading error={error} />
       ) : (
-        <Content style={{ paddingTop: 16, paddingBottom: 24, gap: 28 }}>
-          <Link href="/search" className={p.searchBar}>
-            <Image src="/icons/search.svg" alt="" width={18} height={18} />
-            술 이름, 주종, 매장 검색
+        <main className="page with-tab" style={{ paddingTop: 16 }}>
+          <Link href="/search" className="search">
+            <span aria-hidden>⌕</span> 술 이름, 주종, 매장 검색
           </Link>
-
-          <div className={`hscroll ${p.bannerTrack}`}>
-            {data.themes.map((t) => (
-              <Link key={t.id} href={`/themes/${t.id}`} className={p.banner}>
-                <span className={p.bannerLabel}>
-                  이번 주 테마 · {t.index}/{t.total}
-                </span>
-                <span className={p.bannerTitle}>{t.title}</span>
-                <span className={p.bannerSub}>{t.subtitle}</span>
+          {theme && (
+            <Link href={`/themes/${theme.slug}`} className="box" style={{ minHeight: 156, justifyContent: "flex-end", gap: 4 }}>
+              <span className="tiny" style={{ color: "#666" }}>
+                이번 주 테마 · {themeIdx + 1}/{data.themes.length}
+              </span>
+              <b style={{ fontSize: 20 }}>{theme.title}</b>
+              <span className="small">{theme.subtitle}</span>
+            </Link>
+          )}
+          {data.themes.length > 1 && (
+            <div className="row" style={{ marginTop: -18, gap: 6 }}>
+              {data.themes.map((t: any, i: number) => (
+                <button key={t.slug} aria-label={`테마 ${i + 1}`} onClick={() => setThemeIdx(i)}
+                  style={{ width: 8, height: 8, borderRadius: 4, border: 0, padding: 0, background: i === themeIdx ? "#222" : "#ddd" }} />
+              ))}
+            </div>
+          )}
+          <div className="row" style={{ gap: 32 }}>
+            {data.categories.map((c: any) => (
+              <Link key={c.key} href={`/category/${c.key}`} className="stack-sm" style={{ alignItems: "center" }}>
+                <Bottle src={c.image} size={56} style={{ borderRadius: 999 }} />
+                <span style={{ fontSize: 13, fontWeight: 500 }}>{c.label}</span>
               </Link>
             ))}
           </div>
-
-          <nav className={p.categories}>
-            {data.categories.map((c) => (
-              <Link key={c} href={`/category/${encodeURIComponent(c)}`} className={p.category}>
-                <span className={p.categoryIcon} aria-hidden>
-                  {CATEGORY_IMAGES[c] && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={CATEGORY_IMAGES[c]} alt="" />
-                  )}
-                </span>
-                {c}
-              </Link>
+          <Section title="지금 많이 픽업하는 술" more={{ href: "/category/wine", label: "더보기" }}>
+            {data.ranking.map((d: any) => (
+              <ProductRow key={d.slug} d={d} rank={d.rank} />
             ))}
-          </nav>
-
-          <section className={p.rows}>
-            <SectionHead title="지금 많이 픽업하는 술" more="더보기" href="/search" />
-            {data.popular.map((prod, i) => (
-              <ProductRow
-                key={prod.id}
-                p={prod}
-                rank={i + 1}
-                meta={[prod.category, prod.subtype, prod.main_taste].filter(Boolean).join(" · ")}
-              />
-            ))}
-          </section>
-
-          <section className={p.rows}>
-            <SectionHead title="오늘 바로 픽업 · 근처 특가" more="전체보기" href="/search?pickup=1" />
-            <div className={`hscroll ${p.cards}`}>
-              {data.deals.map((prod) => (
-                <ProductCard key={prod.id} p={prod} />
+          </Section>
+          <Section title="오늘 바로 픽업 · 근처 특가" more={{ href: "/map", label: "전체보기" }}>
+            <div className="hscroll">
+              {data.deals.map((d: any) => (
+                <ProductCard key={d.slug} d={d} priceOverride={d.deal_price} />
               ))}
             </div>
-          </section>
-
-          <Warning />
-        </Content>
+          </Section>
+          <Legal />
+        </main>
       )}
-      <Footer>
-        <TabBar active="home" />
-      </Footer>
+      <TabBar active="home" />
     </>
   );
 }

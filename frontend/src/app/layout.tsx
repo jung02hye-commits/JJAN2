@@ -1,12 +1,12 @@
-import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "Jan · 잔",
-  description: "상황만 고르면 술 3병 추천, 근처 매장 픽업 예약까지",
+  title: "Jan(잔) · 오늘 자리에 맞는 한 병",
+  description: "상황에 맞는 술을 추천받고 근처 매장에서 픽업하는 앱",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,13 +14,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap"
-        />
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <div className="app-shell">{children}</div>
+        <div className="app">{children}</div>
       </body>
     </html>
   );

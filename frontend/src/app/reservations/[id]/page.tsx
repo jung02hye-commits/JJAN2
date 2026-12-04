@@ -1,95 +1,75 @@
 "use client";
+// 06 예약 확정 · 픽업 코드
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { BottomBar, Loading, NavBar } from "@/components/ui";
+import { post, useApi, won } from "@/lib/api";
 
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
-import { Badge, BottomBar, BottomBarRow, Button, Content, Footer, LoadState, NavBar, Placeholder } from "@/components/ui";
-import { won } from "@/lib/api";
-import { useApi, useRequireUser } from "@/lib/hooks";
-import { deadlineText, directionsUrl, formatCode, STATUS_LABEL } from "@/lib/reservation";
-import type { Reservation } from "@/lib/types";
-import p from "../../pages.module.css";
+// Decorative QR-like pattern derived from the code (not a real QR code).
+function FakeQr({ code }: { code: string }) {
+  const digits = code.replace(/\D/g, "");
+  const cells = Array.from({ length: 49 }, (_, i) => {
+    const r = Math.floor(i / 7), c = i % 7;
+    const corner = (r < 2 && c < 2) || (r < 2 && c > 4) || (r > 4 && c < 2);
+    return corner || (Number(digits[(i * 3) % digits.length]) + i) % 3 === 0;
+  });
+  return <div className="qr" aria-hidden>{cells.map((on, i) => <i key={i} className={on ? "" : "o"} />)}</div>;
+}
 
-function ConfirmScreen() {
-  const ready = useRequireUser();
-  const { id } = useParams<{ id: string }>();
-  const isNew = useSearchParams().get("new") === "1";
-  const router = useRouter();
-  const { data: r, error, reload } = useApi<Reservation>(ready ? `/reservations/${id}` : null);
-  const title = isNew ? "예약 완료" : "예약 상세";
+export default function ReservationDetail({ params }: { params: { id: string } }) {
+  const { data: r, error, setData } = useApi(`/reservations/${params.id}`);
+  const [isNew, setIsNew] = useState(false);
+  useEffect(() => setIsNew(new URLSearchParams(window.location.search).has("new")), []);
+  if (!r) return (<><NavBar title="예약 상세" /><Loading error={error} /></>);
 
-  if (!r) {
-    return (
-      <>
-        <NavBar title={title} backHref="/reservations" />
-        <LoadState error={error} onRetry={reload} />
-      </>
-    );
-  }
-
-  const active = r.status === "reserved";
+  const act = async (what: "cancel" | "pickup") => {
+    if (what === "cancel" && !confirm("예약을 취소할까요?")) return;
+    setData(await post(`/reservations/${r.id}/${what}`));
+  };
 
   return (
     <>
-      <NavBar title={title} backHref={isNew ? `/products/${r.product.id}` : "/reservations"} />
-      <Content gap={16}>
-        <div className={p.titleBlock} style={{ gap: 4 }}>
-          <h1 className={p.h22}>{active ? (isNew ? "예약됐어요!" : "픽업을 기다리고 있어요") : STATUS_LABEL[r.status]}</h1>
-          <p className={p.lead}>
-            {active ? deadlineText(r) : `${r.product.name} ${r.quantity}병`}
-          </p>
+      <NavBar title={isNew ? "예약 완료" : "예약 상세"} />
+      <main className="page with-bottom" style={{ gap: 16 }}>
+        <div className="stack-sm">
+          <h1 className="h-lg">{r.status === "reserved" ? "예약됐어요!" : r.status_label}</h1>
+          {r.status === "reserved" && <span className="sub">{r.deadline} 받아 가세요</span>}
         </div>
-
-        {active ? (
-          <div className={p.codeCard}>
-            <span className={p.codeLabel}>픽업 코드</span>
-            <span className={p.code}>{formatCode(r.code)}</span>
-            <Placeholder label="QR" width={112} height={112} />
-            <Badge dark>
-              마감 {r.pickup_date_label.split(" ")[0]} {r.deadline} · 지나면 자동 취소
-            </Badge>
+        {r.status === "reserved" && (
+          <div className="card" style={{ alignItems: "center", gap: 10, padding: 18 }}>
+            <span className="tiny">픽업 코드</span>
+            <span className="code">{r.code}</span>
+            <FakeQr code={r.code} />
+            <span className="pill">마감 {r.deadline.replace("까지", "")} · 지나면 자동 취소</span>
           </div>
-        ) : (
-          <p className={p.cancelledBanner}>
-            {r.status === "cancelled" ? "취소된 예약이에요. 재고는 매장으로 돌아갔어요." : "픽업을 완료한 예약이에요."}
-          </p>
         )}
-
-        <div className={p.infoBox}>
+        <div className="card" style={{ gap: 8 }}>
           {[
-            ["상품", `${r.product.name} ${r.quantity}병`],
+            ["상품", `${r.drink.name} ${r.qty}병`],
             ["매장", r.store.name],
             ["주소", r.store.address],
             ["영업시간", r.store.hours],
-            ["픽업 날짜", r.pickup_date_label],
-            ["결제", `${won(r.total_price)} · 매장에서 결제`],
+            ["픽업일", r.pickup_label],
+            ["결제", `${won(r.total)} · 매장에서 결제`],
           ].map(([k, v]) => (
-            <div key={k} className={p.infoRow}>
-              <span className={p.infoKey}>{k}</span>
-              <span className={p.infoVal}>{v}</span>
-            </div>
+            <div key={k} className="between" style={{ alignItems: "center" }}><span className="small">{k}</span><span style={{ fontSize: 14, textAlign: "right" }}>{v}</span></div>
           ))}
         </div>
-
-        <p className={p.meta13}>매장에서 픽업 코드와 신분증을 보여주고 결제해요.</p>
-      </Content>
-      <Footer>
-        <BottomBar>
-          <BottomBarRow>
-            <Button variant="secondary" onClick={() => window.open(directionsUrl(r), "_blank", "noopener")}>
-              길찾기
-            </Button>
-            <Button onClick={() => router.push("/reservations")}>예약 내역 보기</Button>
-          </BottomBarRow>
-        </BottomBar>
-      </Footer>
+        <p className="small">매장에서 픽업 코드와 신분증을 보여주고 결제해요.</p>
+        {r.status === "reserved" && (
+          <div className="row" style={{ gap: 8 }}>
+            <button className="outline-pill" onClick={() => act("cancel")}>예약 취소</button>
+            <button className="outline-pill" onClick={() => act("pickup")}>픽업 완료로 표시 (데모)</button>
+          </div>
+        )}
+        {r.can_rate && <Link href={`/rate?drink=${r.drink.slug}&reservation=${r.id}`} className="btn">평가 남기기</Link>}
+      </main>
+      <BottomBar>
+        <div className="btn-row">
+          <Link href={`/map?store=${r.store.id}`} className="btn secondary">길찾기</Link>
+          <Link href="/reservations" className="btn">예약 내역 보기</Link>
+        </div>
+      </BottomBar>
     </>
-  );
-}
-
-export default function Page() {
-  return (
-    <Suspense>
-      <ConfirmScreen />
-    </Suspense>
   );
 }

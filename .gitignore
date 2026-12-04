@@ -1,5 +1,9 @@
 node_modules/
 .next/
+out/
 __pycache__/
 *.pyc
-.sandbox-ca.crt
+.pytest_cache/
+.venv/
+.env
+.DS_Store

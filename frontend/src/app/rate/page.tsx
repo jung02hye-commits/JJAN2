@@ -1,86 +1,91 @@
 "use client";
+// 08 픽업 후 평가 (또는 마이에서 마셔본 술 평가하기)
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Bottle, BottomBar, Loading, NavBar } from "@/components/ui";
+import { api, post } from "@/lib/api";
 
-import Link from "next/link";
-import { useState } from "react";
-import { Chip, Chips, Content, Footer, LoadState, NavBar, ProductImage, StarInput, TabBar, Toast } from "@/components/ui";
-import { api } from "@/lib/api";
-import { useApi, useRequireUser, useToast } from "@/lib/hooks";
-import type { RatedProduct, UserSummary } from "@/lib/types";
-import p from "../pages.module.css";
+const REBUY = ["또 살래요", "잘 모르겠어요", "안 살래요"];
+const TAGS = ["달달했어요", "상큼했어요", "깔끔했어요", "묵직했어요", "생각보다 독해요", "가벼웠어요"];
 
-type Items = { categories: string[]; rated_count: number; items: RatedProduct[] };
+export default function Rate() {
+  const router = useRouter();
+  const [slug, setSlug] = useState<string | null>(null);
+  const [resId, setResId] = useState<number | null>(null);
+  const [drink, setDrink] = useState<any>(null);
+  const [list, setList] = useState<any[] | null>(null);
+  const [q, setQ] = useState("");
+  const [score, setScore] = useState(0);
+  const [rebuy, setRebuy] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
 
-/** 평가하기 — 마셔 본 술에 별점을 남겨 취향 일치도를 계산해요 (왓챠피디아 '평가하기' 레퍼런스) */
-export default function RatePage() {
-  const ready = useRequireUser();
-  const [category, setCategory] = useState<string | null>(null);
-  const path = `/ratings/items${category ? `?category=${encodeURIComponent(category)}` : ""}`;
-  const { data, error, reload, setData } = useApi<Items>(ready ? path : null);
-  const [count, setCount] = useState<number | null>(null);
-  const [toast, setToast] = useToast();
-  const rated = count ?? data?.rated_count ?? 0;
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    setSlug(p.get("drink"));
+    setResId(p.get("reservation") ? Number(p.get("reservation")) : null);
+  }, []);
+  useEffect(() => {
+    if (slug) api(`/drinks/${slug}`).then((d) => { setDrink(d); setScore(d.my_rating ? Math.round(d.my_rating) : 0); });
+    else api(`/search?q=${encodeURIComponent(q)}`).then((r) => setList(r.items));
+  }, [slug, q]);
 
-  async function rate(id: number, score: number | null) {
-    if (data) setData({ ...data, items: data.items.map((it) => (it.id === id ? { ...it, my_score: score } : it)) });
-    try {
-      const me = await api<UserSummary>("/ratings", { method: "PUT", json: { product_id: id, score } });
-      setCount(me.rating_count);
-    } catch (e) {
-      setToast(e instanceof Error ? e.message : "저장하지 못했어요.");
-      reload();
-    }
+  const submit = async () => {
+    setBusy(true);
+    await post("/ratings", { drink_slug: slug, score, rebuy, tags, reservation_id: resId });
+    router.replace(resId ? "/reservations" : "/my");
+  };
+
+  if (!slug) {
+    return (
+      <>
+        <NavBar title="마셔본 술 평가하기" />
+        <main className="page" style={{ gap: 12 }}>
+          <label className="search"><span aria-hidden>⌕</span><input placeholder="술 이름 검색" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          {!list ? <Loading /> : list.map((d) => (
+            <button key={d.slug} className="prow" style={{ border: 0, background: "none", padding: 0, textAlign: "left" }} onClick={() => setSlug(d.slug)}>
+              <Bottle src={d.image} label="" />
+              <div className="grow stack-sm" style={{ gap: 2 }}><span style={{ fontWeight: 500 }}>{d.name}</span><span className="tiny">{d.meta}</span></div>
+              <span className="tiny">평가하기 ›</span>
+            </button>
+          ))}
+        </main>
+      </>
+    );
   }
+  if (!drink) return (<><NavBar title="평가" /><Loading /></>);
 
   return (
     <>
-      <NavBar title="평가하기" backHref="/my" />
-      <Content gap={16}>
-        <div className={p.titleBlock}>
-          <h1 className={p.h22}>마셔 본 술에 별점을 남겨 주세요</h1>
-          <p className={p.sub15}>
-            {rated >= 5 ? `${rated}개 평가했어요. 취향이 비슷한 사람을 찾았어요!` : `5개 이상 평가하면 나와 취향이 비슷한 사람을 찾아 드려요 · 지금 ${rated}개`}
-          </p>
-          {rated >= 5 && (
-            <Link href="/my" className={p.underline}>
-              취향 비슷한 사람 보기
-            </Link>
-          )}
+      <NavBar title="평가" />
+      <main className="page with-bottom" style={{ gap: 22 }}>
+        <div className="row">
+          <Bottle src={drink.image} size={56} label="" />
+          <div className="stack-sm" style={{ gap: 2 }}><b style={{ fontSize: 17 }}>{drink.name}</b><span className="sub">어땠어요?</span></div>
         </div>
-
-        <Chips scroll>
-          <Chip label="전체" selected={!category} onClick={() => setCategory(null)} />
-          {data?.categories.map((c) => (
-            <Chip key={c} label={c} selected={category === c} onClick={() => setCategory(c)} />
+        <div className="stars" role="radiogroup" aria-label="별점">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <button key={i} className={i <= score ? "on" : ""} onClick={() => setScore(i)} aria-label={`${i}점`}>★</button>
           ))}
-        </Chips>
-
-        {!data ? (
-          <LoadState error={error} onRetry={reload} />
-        ) : (
-          <div className={p.rateList}>
-            {data.items.map((it) => (
-              <div key={it.id} className={p.rateItem}>
-                <Link href={`/products/${it.id}`}>
-                  <ProductImage src={it.image} alt={it.name} width={64} height={64} label="" />
-                </Link>
-                <div className={p.rateItemBody}>
-                  <Link href={`/products/${it.id}`} className={p.name16}>
-                    {it.name}
-                  </Link>
-                  <span className={p.meta13}>
-                    {it.category} · {it.subtype} · {it.abv}%
-                  </span>
-                  <StarInput value={it.my_score} onChange={(v) => rate(it.id, v)} size={26} label={`${it.name} 별점`} />
-                </div>
-              </div>
+        </div>
+        <section className="stack">
+          <b>또 살 거예요?</b>
+          <div className="chips">{REBUY.map((v) => <button key={v} className={`chip ${rebuy === v ? "on" : ""}`} onClick={() => setRebuy(v)}>{v}</button>)}</div>
+        </section>
+        <section className="stack">
+          <b>맛 태그 <span className="tiny">(선택)</span></b>
+          <div className="chips">
+            {TAGS.map((v) => (
+              <button key={v} className={`chip ${tags.includes(v) ? "on" : ""}`} onClick={() => setTags((t) => (t.includes(v) ? t.filter((x) => x !== v) : [...t, v]))}>{v}</button>
             ))}
           </div>
-        )}
-      </Content>
-      <Footer>
-        <TabBar active="my" />
-      </Footer>
-      <Toast message={toast} />
+        </section>
+        <p className="small">평가가 쌓일수록 취향이 비슷한 사람을 더 정확하게 찾아줘요.</p>
+      </main>
+      <BottomBar>
+        <button className="btn" disabled={!score || busy} onClick={submit}>평가 남기기</button>
+        <button className="muted-link" style={{ alignSelf: "center" }} onClick={() => router.back()}>다음에 할게요</button>
+      </BottomBar>
     </>
   );
 }
